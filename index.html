@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Autonomous Routine & Class Controller</title>
+    <style>
+        :root {
+            --bg-color: #0b0f17;
+            --card-bg: #161b22;
+            --text-bright: #f0f6fc;
+            --text-normal: #c9d1d9;
+            --text-muted: #8b949e;
+            --b1-color: #58a6ff;
+            --b2-color: #f0883e;
+            --b3-color: #56d364;
+            --b4-color: #bc8cff;
+            --heart-color: #ff7b72;
+            --done-color: #238636;
+            --live-color: #ff3838;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-normal);
+            margin: 0;
+            padding: 10px;
+            padding-bottom: 40px;
+        }
+
+        .dashboard {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .control-sticky {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(11, 15, 23, 0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 10px 0;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .tracker-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #1f293d, #1a2333);
+            padding: 12px 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(88, 166, 255, 0.2);
+        }
+
+        .counter-box {
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--text-bright);
+        }
+
+        .counter-box span {
+            font-size: 1.5rem;
+            color: var(--b1-color);
+        }
+
+        .right-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .reset-btn {
+            background: #da3637;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        /* SCREEN CENTER FULL AUTOMATIC MODAL */
+        .mega-alert-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(5, 7, 11, 0.95);
+            z-index: 9999;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .mega-alert-card {
+            background: #111622;
+            border: 2px solid var(--b1-color);
+            border-radius: 24px;
+            width: 100%;
+            max-width: 440px;
+            padding: 35px 25px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(88, 166, 255, 0.25);
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .mega-alert-card.alert-class { border-color: var(--live-color); box-shadow: 0 0 40px rgba(255, 56, 56, 0.3); }
+        .mega-alert-card.alert-break { border-color: var(--b3-color); box-shadow: 0 0 40px rgba(86, 211, 100, 0.3); }
+        .mega-alert-card.alert-fun { border-color: var(--heart-color); box-shadow: 0 0 40px rgba(255, 123, 114, 0.3); }
+
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .mega-icon { font-size: 4.5rem; margin-bottom: 15px; }
+        .mega-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 10px; color: var(--text-bright); }
+        .mega-time { font-size: 1.2rem; font-weight: bold; color: var(--b2-color); margin-bottom: 15px; }
+        .mega-msg { font-size: 1rem; color: var(--text-normal); line-height: 1.5; margin-bottom: 25px; }
+        
+        .mega-dismiss-btn {
+            background: #21262d;
+            color: var(--text-bright);
+            border: 1px solid rgba(255,255,255,0.1);
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .mega-dismiss-btn:active { background: #30363d; }
+
+        /* Dynamic Class & Routine Adder Form */
+        .adder-panel {
+            background: #161b22;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        .adder-title { font-size: 0.8rem; font-weight: bold; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; }
+        .adder-row { display: flex; gap: 6px; margin-bottom: 6px; }
+        .adder-row:last-child { margin-bottom: 0; }
+        .adder-panel input, .adder-panel select {
+            background: #0d1117;
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+        .add-btn {
+            background: var(--b1-color);
+            color: black;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        /* Tasks list */
+        .list-container { display: flex; flex-direction: column; gap: 8px; }
+        .task-card {
+            display: flex;
+            align-items: center;
+            background-color: var(--card-bg);
+            border-radius: 10px;
+            padding: 14px 12px;
+            border-left: 5px solid var(--text-muted);
+            border: 1px solid rgba(255,255,255,0.01);
+        }
+        .task-card.b1 { border-left-color: var(--b1-color); }
+        .task-card.b2 { border-left-color: var(--b2-color); }
+        .task-card.b3 { border-left-color: var(--b3-color); }
+        .task-card.b4 { border-left-color: var(--b4-color); }
+        .task-card.fam { border-left-color: var(--heart-color); }
+        .task-card.dynamic { border-left-color: #e3b341; }
+
+        .checkbox-container input[type="checkbox"] {
+            width: 20px; height: 20px; margin-right: 12px;
+            accent-color: var(--done-color); pointer-events: none;
+        }
+        .time-slot { font-weight: 700; min-width: 85px; color: var(--text-muted); font-size: 0.75rem; line-height: 1.3; }
+        .details { flex-grow: 1; }
+        .title-line { display: flex; align-items: center; justify-content: space-between; }
+        .subject { font-weight: 600; font-size: 0.9rem; color: var(--text-bright); }
+        .focus { font-size: 0.78rem; color: var(--text-muted); margin-top: 3px; }
+        .hour-tag { font-size: 0.65rem; padding: 1px 4px; border-radius: 4px; background: rgba(255,255,255,0.08); font-weight: bold; }
+
+        .task-card.is-done { opacity: 0.2; background-color: #0d1117; border-left-color: var(--done-color) !important; }
+        .task-card.is-done .subject { text-decoration: line-through; }
+    </style>
+</head>
+<body>
+
+<div class="mega-alert-overlay" id="mega-alert-screen">
+    <div class="mega-alert-card" id="mega-card-box">
+        <div class="mega-icon" id="mega-icon">⏰</div>
+        <div class="mega-title" id="mega-title">ROUTINE ALERT</div>
+        <div class="mega-time" id="mega-time">00:00 AM</div>
+        <div class="mega-msg" id="mega-msg">ඊළඟ වැඩේට සූදානම් වෙන්න මල්ලි!</div>
+        <button class="mega-dismiss-btn" onclick="dismissMegaAlert()">වැඩේට බැස්සා (Dismiss) 🚀</button>
+    </div>
+</div>
+
+<div class="dashboard">
+    <div class="control-sticky">
+        <div class="tracker-panel">
+            <div class="counter-box">Total Action: <span id="hour-counter">0</span>/18h</div>
+            <div class="right-controls">
+                <span id="live-clock" style="font-size:0.85rem; font-weight:bold; color:var(--text-muted);">00:00:00 PM</span>
+                <button class="reset-btn" onclick="resetDashboard(event)">Reset</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="adder-panel">
+        <div class="adder-title">➕ Add Custom Routine Task / SFT Class</div>
+        <div class="adder-row">
+            <input type="text" id="task-name" placeholder="වැඩේ නම (ഉదా: SFT Theory / Paper Class)" style="flex-grow:2;">
+            <input type="text" id="task-trigger-time" placeholder="වෙලාව (Ex: 19:00)" style="max-width:90px;">
+        </div>
+        <div class="adder-row">
+            <select id="task-hours" style="flex-grow:1;">
+                <option value="0">0 Hours (Break/Rest)</option>
+                <option value="1">1 Hour</option>
+                <option value="1.75">1.75 Hours</option>
+                <option value="2" selected>2 Hours</option>
+                <option value="4.25">4.25 Hours</option>
+            </select>
+            <select id="task-day" style="max-width:110px;">
+                <option value="All">සෑම දාම</option>
+                <option value="Monday">සඳුදා</option>
+                <option value="Tuesday">අඟහරුවාදා</option>
+                <option value="Wednesday">බදාදා</option>
+                <option value="Thursday">බ්‍රහස්පතින්දා</option>
+                <option value="Friday">සිකුරාදා</option>
+            </select>
+            <button class="add-btn" onclick="addCustomTask()" style="max-width:80px;">Add</button>
+        </div>
+    </div>
+
+    <div class="list-container" id="tasks-root">
+        
+        <div class="task-card b1" data-hours="0" data-alert-time="04:00" data-alert-day="All" data-type="break" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">04:00 AM<br>04:15 AM</div>
+            <div class="details"><div class="title-line"><span class="subject">Wake Up & Active Tea ☕</span></div><div class="focus">දවස ඇරඹීම සහ තේ එකක් බීම.</div></div>
+        </div>
+
+        <div class="task-card b1" data-hours="2" data-alert-time="04:15" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">04:15 AM<br>06:15 AM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b1-color)">ET Core Theory Study ⚙️</span> <span class="hour-tag">2h</span></div><div class="focus">ඉංජිනේරු තාක්ෂණවේදය බර සිද්ධාන්ත.</div></div>
+        </div>
+
+        <div class="task-card b1" data-hours="2" data-alert-time="06:30" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">06:30 AM<br>08:30 AM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b1-color)">STT Theory / Maths 🧬</span> <span class="hour-tag">2h</span></div><div class="focus">විද්‍යාව සඳහා තාක්ෂණවේදය සිද්ධාන්ත කොටස්.</div></div>
+        </div>
+
+        <div class="task-card fam" data-hours="0" data-alert-time="08:30" data-alert-day="All" data-type="fun" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">08:30 AM<br>09:00 AM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--heart-color)">Breakfast with Family 👨‍👩‍👧‍👦</span></div><div class="focus">අම්මලා සමඟ උදේ ආහාරය ගැනීම.</div></div>
+        </div>
+
+        <div class="task-card b1" data-hours="1" data-alert-time="09:00" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">09:00 AM<br>10:00 AM</div>
+            <div class="details"><div class="title-line"><span class="subject">3rd Subject Theory Frame 🖥️</span> <span class="hour-tag">1h</span></div><div class="focus">SFT/ICT මූලික සිද්ධාන්ත අධ්‍යයනය.</div></div>
+        </div>
+
+        <div class="task-card b2" data-hours="2" data-alert-time="10:00" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">10:00 AM<br>12:00 PM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b2-color)">ET Structural & Essay Papers 📝</span> <span class="hour-tag">2h</span></div><div class="focus">පේපර්ස් ලිවීම (බදාදා/බ්‍රහස්/සිකුරාදා නම් 2026 Revision Live).</div></div>
+        </div>
+
+        <div class="task-card b2" data-hours="0" data-alert-time="12:00" data-alert-day="All" data-type="break" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">12:00 PM<br>12:45 PM</div>
+            <div class="details"><div class="title-line"><span class="subject">Lunch & Power Nap 🍱</span></div><div class="focus">දවල් ආහාරය සහ විනාඩි 15ක කෙටි නින්දක්.</div></div>
+        </div>
+
+        <div class="task-card b2" data-hours="2" data-alert-time="12:45" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">12:45 PM<br>02:45 PM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b2-color)">STT MCQ & Structural Practice ⏱️</span> <span class="hour-tag">2h</span></div><div class="focus">ටයිමර් තබා ප්‍රශ්න පත්‍ර විසඳීම.</div></div>
+        </div>
+
+        <div class="task-card b2" data-hours="1.25" data-alert-time="15:15" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">03:15 PM<br>04:30 PM</div>
+            <div class="details"><div class="title-line"><span class="subject">3rd Subject Past Papers 📑</span> <span class="hour-tag">1.25h</span></div><div class="focus">SFT/ICT පසුගිය විභාග ප්‍රශ්න පත්‍ර.</div></div>
+        </div>
+
+        <div class="task-card fam" data-hours="0" data-alert-time="16:30" data-alert-day="All" data-type="fun" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">04:30 PM<br>05:30 PM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--heart-color)">Family Teatime & Break ☕💖</span></div><div class="focus">අම්මලා සමඟ හවස තේ බොමින් විවේකීව සිටීම.</div></div>
+        </div>
+
+        <div class="task-card b3" data-hours="1.75" data-alert-time="17:30" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">05:30 PM<br>07:15 PM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b3-color)">ET Revision Sprint / Live Class 🛠️</span> <span class="hour-tag">1.75h</span></div><div class="focus">Revision කොටස් බැලීම (සඳුදා/අඟහරුවාදා නම් 7:00 ට පන්ති ආරම්භ වේ).</div></div>
+        </div>
+
+        <div class="task-card b3" data-hours="1.75" data-alert-time="19:30" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">07:30 PM<br>09:15 PM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b3-color)">STT Logic & Formula Check 🔬</span> <span class="hour-tag">1.75h</span></div><div class="focus">අමාරු තර්ක සහ සමීකරණ මතක් කිරීම.</div></div>
+        </div>
+
+        <div class="task-card fam" data-hours="0" data-alert-time="21:15" data-alert-day="All" data-type="fun" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">09:15 PM<br>10:15 PM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--heart-color)">Dinner & GF Quality Time 📱💞</span></div><div class="focus">රෑ කෑම කන ගමන් GF සමඟ කතා කිරීම.</div></div>
+        </div>
+
+        <div class="task-card b4" data-hours="1.75" data-alert-time="22:15" data-alert-day="All" data-type="study" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">10:15 PM<br>12:00 AM</div>
+            <div class="details"><div class="title-line"><span class="subject">3rd Sub Scan & Recall ⚡</span> <span class="hour-tag">1.75h</span></div><div class="focus">දවසේ කල සියලු වැඩ අවසාන වතාවට ස්කෑන් කිරීම.</div></div>
+        </div>
+
+        <div class="task-card b4" data-hours="4.25" data-alert-time="00:00" data-alert-day="All" data-type="class" onclick="toggleRow(this)">
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">12:00 AM<br>04:15 AM</div>
+            <div class="details"><div class="title-line"><span class="subject" style="color:var(--b4-color)">Class Recording Lectures 💻🔥</span> <span class="hour-tag">4.25h</span></div><div class="focus">රෑ 12න් පසු නිස්කලංකව මඟහැරුණු වීඩියෝස් නැරඹීම.</div></div>
+        </div>
+        
+        <div class="task-card dynamic" data-hours="0" data-alert-time="18:55" data-alert-day="Monday" data-type="class" style="display:none;"></div>
+        <div class="task-card dynamic" data-hours="0" data-alert-time="18:55" data-alert-day="Tuesday" data-type="class" style="display:none;"></div>
+        <div class="task-card dynamic" data-hours="0" data-alert-time="09:50" data-alert-day="Wednesday" data-type="class" style="display:none;"></div>
+        <div class="task-card dynamic" data-hours="0" data-alert-time="09:50" data-alert-day="Thursday" data-type="class" style="display:none;"></div>
+        <div class="task-card dynamic" data-hours="0" data-alert-time="09:50" data-alert-day="Friday" data-type="class" style="display:none;"></div>
+
+    </div>
+</div>
+
+<script>
+    let customTasks = [];
+    let lastTriggeredMin = "";
+
+    // 🔊 Audio Alert Synth & Panel Automation Trigger
+    function triggerRoutineAlert(title, timeStr, message, type) {
+        const modal = document.getElementById('mega-alert-screen');
+        const card = document.getElementById('mega-card-box');
+        
+        document.getElementById('mega-title').innerText = title;
+        document.getElementById('mega-time').innerText = timeStr;
+        document.getElementById('mega-msg').innerText = message;
+        
+        // Reset dynamic classes
+        card.className = "mega-alert-card";
+        let icon = "⏰";
+        
+        if (type === "class") { card.classList.add('alert-class'); icon = "🚨"; }
+        else if (type === "break") { card.classList.add('alert-break'); icon = "🍱"; }
+        else if (type === "fun") { card.classList.add('alert-fun'); icon = "💖"; }
+        else { icon = "📚"; }
+        
+        document.getElementById('mega-icon').innerText = icon;
+        modal.style.display = 'flex';
+
+        // Play Sound Alert Pattern
+        try {
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = (type === 'class') ? 'sawtooth' : 'sine';
+            osc.frequency.setValueAtTime((type === 'class') ? 880 : 440, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+        } catch(e){}
+    }
+
+    function dismissMegaAlert() {
+        document.getElementById('mega-alert-screen').style.display = 'none';
+    }
+
+    // ⏱️ Master Clock Core Engine
+    function runMasterClock() {
+        setInterval(() => {
+            const now = new Date();
+            const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const currentDay = days[now.getDay()];
+            
+            let hr = now.getHours();
+            let min = String(now.getMinutes()).padStart(2, '0');
+            let sec = String(now.getSeconds()).padStart(2, '0');
+            let ampm = hr >= 12 ? 'PM' : 'AM';
+            let displayHr = hr % 12;
+            displayHr = displayHr ? displayHr : 12;
+            
+            document.getElementById('live-clock').innerText = `${String(displayHr).padStart(2,'0')}:${min}:${sec} ${ampm}`;
+
+            const timeCode24 = `${String(hr).padStart(2,'0')}:${min}`;
+
+            if (lastTriggeredMin === timeCode24) return;
+
+            // Check institutional class definitions instantly
+            if (currentDay === "Monday" && timeCode24 === "18:55") {
+                triggerRoutineAlert("🚨 2027 THEORY LIVE CLASS", "06:55 PM", "මල්ලි, තව විනාඩි 5කින් 2027 සිද්ධාන්ත සජීවී පන්තිය පටන් ගන්නවා! සූදානම් වෙන්න.", "class");
+                lastTriggeredMin = timeCode24; return;
+            }
+            if (currentDay === "Tuesday" && timeCode24 === "18:55") {
+                triggerRoutineAlert("🚨 2028 THEORY LIVE CLASS", "06:55 PM", "මල්ලි, තව විනාඩි 5කින් 2028 සිද්ධාන්ත සජීවී පන්තිය පටන් ගන්නවා! ඉක්මනින් ලොග් වෙන්න.", "class");
+                lastTriggeredMin = timeCode24; return;
+            }
+            if (['Wednesday', 'Thursday', 'Friday'].includes(currentDay) && timeCode24 === "09:50") {
+                triggerRoutineAlert("🚨 2026 REVISION LIVE CLASS", "09:50 AM", "2026 පුණරීක්ෂණ සජීවී පන්තිය තව විනාඩි 10කින් ආරම්භ වේ! සජීවීව සම්බන්ධ වන්නේ නම් වාඩි වෙන්න.", "class");
+                lastTriggeredMin = timeCode24; return;
+            }
+
+            // Scan all active system blocks inside UI
+            const elements = document.querySelectorAll('.task-card');
+            elements.forEach(card => {
+                const alertTime = card.getAttribute('data-alert-time');
+                const alertDay = card.getAttribute('data-alert-day');
+                const type = card.getAttribute('data-type');
+                const title = card.querySelector('.subject').innerText;
+
+                if (alertTime === timeCode24 && (alertDay === "All" || alertDay === currentDay)) {
+                    triggerRoutineAlert("⏱️ ROUTINE ACTION TIMEOUT", timeCode24, `මල්ලි, දැන් වෙලාව හරි! ඊළඟ Target එක: \n"${title}"`, type);
+                    lastTriggeredMin = timeCode24;
+                }
+            });
+
+        }, 1000);
+    }
+
+    function toggleRow(row) {
+        const checkbox = row.querySelector('input[type="checkbox"]');
+        checkbox.checked = !checkbox.checked;
+        updateTracker();
+    }
+
+    function updateTracker() {
+        let totalHours = 0;
+        const cards = document.querySelectorAll('.task-card');
+        const checkedStates = [];
+
+        cards.forEach((card, index) => {
+            const checkbox = card.querySelector('input[type="checkbox"]');
+            if (checkbox && checkbox.checked) {
+                card.classList.add('is-done');
+                totalHours += parseFloat(card.getAttribute('data-hours') || 0);
+                checkedStates.push(index);
+            } else if (checkbox) {
+                card.classList.remove('is-done');
+            }
+        });
+
+        document.getElementById('hour-counter').innerText = totalHours.toFixed(1);
+        localStorage.setItem('control_states_v6', JSON.stringify(checkedStates));
+    }
+
+    function addCustomTask() {
+        const nameInput = document.getElementById('task-name');
+        const timeInput = document.getElementById('task-trigger-time');
+        const hoursSelect = document.getElementById('task-hours');
+        const daySelect = document.getElementById('task-day');
+
+        if (!nameInput.value.trim() || !timeInput.value.trim()) {
+            alert("කරුණාකර වැඩේ නම සහ ඇලර්ට් එක වදින්න ඕනෙ 24H වෙලාව (උදා: 19:00) ඇතුලත් කරන්න!");
+            return;
+        }
+
+        const name = nameInput.value.trim();
+        const triggerTime = timeInput.value.trim(); 
+        const hours = hoursSelect.value;
+        const day = daySelect.value;
+
+        const taskRoot = document.getElementById('tasks-root');
+        const newCard = document.createElement('div');
+        newCard.className = "task-card dynamic";
+        newCard.setAttribute("data-hours", hours);
+        newCard.setAttribute("data-alert-time", triggerTime);
+        newCard.setAttribute("data-alert-day", day);
+        newCard.setAttribute("data-type", parseFloat(hours) > 0 ? "study" : "break");
+        newCard.onclick = function() { toggleRow(this); };
+        
+        newCard.innerHTML = `
+            <div class="checkbox-container"><input type="checkbox"></div>
+            <div class="time-slot">${triggerTime}<br>${day === 'All' ? 'සෑමදාම' : day}</div>
+            <div class="details">
+                <div class="title-line"><span class="subject" style="color:#e3b341">${name}</span><span class="hour-tag">${hours}h</span></div>
+                <div class="focus">ඔයා විසින් එකතු කල Custom Routine Alert එකකි.</div>
+            </div>
+        `;
+        
+        taskRoot.insertBefore(newCard, taskRoot.firstChild);
+        
+        customTasks.push({name: name, time: triggerTime, hours: hours, day: day});
+        localStorage.setItem('custom_tasks_v6', JSON.stringify(customTasks));
+        
+        nameInput.value = ''; timeInput.value = '';
+        updateTracker();
+    }
+
+    function loadTracker() {
+        const savedTasks = localStorage.getItem('custom_tasks_v6');
+        if (savedTasks) {
+            customTasks = JSON.parse(savedTasks);
+            customTasks.forEach(task => {
+                const taskRoot = document.getElementById('tasks-root');
+                const newCard = document.createElement('div');
+                newCard.className = "task-card dynamic";
+                newCard.setAttribute("data-hours", task.hours);
+                newCard.setAttribute("data-alert-time", task.time);
+                newCard.setAttribute("data-alert-day", task.day);
+                newCard.setAttribute("data-type", parseFloat(task.hours) > 0 ? "study" : "break");
+                newCard.onclick = function() { toggleRow(this); };
+                newCard.innerHTML = `
+                    <div class="checkbox-container"><input type="checkbox"></div>
+                    <div class="time-slot">${task.time}<br>${task.day === 'All' ? 'සෑමදාම' : task.day}</div>
+                    <div class="details">
+                        <div class="title-line"><span class="subject" style="color:#e3b341">${task.name}</span><span class="hour-tag">${task.hours}h</span></div>
+                        <div class="focus">ඔයා විසින් එකතු කල Custom Routine Alert එකකි.</div>
+                    </div>
+                `;
+                taskRoot.insertBefore(newCard, taskRoot.firstChild);
+            });
+        }
+
+        const savedStates = localStorage.getItem('control_states_v6');
+        if (savedStates) {
+            const checkedStates = JSON.parse(savedStates);
+            const cards = document.querySelectorAll('.task-card');
+            checkedStates.forEach(index => {
+                if(cards[index] && cards[index].querySelector('input[type="checkbox"]')) {
+                    cards[index].querySelector('input[type="checkbox"]').checked = true;
+                }
+            });
+            updateTracker();
+        }
+        runMasterClock();
+    }
+
+    function resetDashboard(event) {
+        event.stopPropagation();
+        if(confirm("අද දවසේ Done දාපුවා විතරක් Clear කරන්නද?")) {
+            const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+            checkboxes.forEach(cb => cb.checked = false);
+            localStorage.removeItem('control_states_v6');
+            updateTracker();
+        }
+    }
+
+    window.onload = loadTracker;
+</script>
+
+</body>
+</html>
